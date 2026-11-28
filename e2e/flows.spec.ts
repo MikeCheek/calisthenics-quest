@@ -174,6 +174,27 @@ test("offline: a page never opened here stays put and says why", async ({ page, 
   await context.setOffline(false);
 });
 
+test("a skill check asks for its result once, not again in the timer", async ({ page }) => {
+  await page.goto("/dashboard");
+  await page.getByRole("main").getByRole("button", { name: /Start session/ }).click();
+  // past the warm-up to the first skill check (a rep check in the demo)
+  for (let i = 0; i < 12; i++) {
+    if (await page.getByText(/^Skill check:/).first().isVisible().catch(() => false)) break;
+    const rest = page.getByRole("button", { name: "Skip rest" }).first();
+    if (await rest.isVisible().catch(() => false)) await rest.click();
+    else await page.getByRole("button", { name: /^(Next|Done)/ }).click();
+  }
+  // a rep check ("Start set 1") or a hold check ("Start timer"), whichever today has
+  await page.getByRole("button", { name: /^(Start set 1|Start timer)/ }).click();
+  const done = page.getByRole("button", { name: /^Done with set 1/ });
+  await expect(done.or(page.getByText("Exercise complete!"))).toBeVisible({ timeout: 30_000 });
+  if (await done.isVisible().catch(() => false)) await done.click();
+  await expect(page.getByText("Exercise complete!")).toBeVisible();
+  // the timer doesn't ask for the count: the check's own panel does, once
+  await expect(page.getByText(/^(Reps|Seconds held) in set/)).toHaveCount(0);
+  await expect(page.getByText(/^(clean reps|seconds \(best\))$/)).toBeVisible();
+});
+
 test("the monthly community event shows everyone's total and your part", async ({ page }) => {
   await page.goto("/dashboard");
   const card = page.locator("section[aria-labelledby=event-title]");

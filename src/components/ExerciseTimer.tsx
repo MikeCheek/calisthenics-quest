@@ -534,7 +534,8 @@ export default function ExerciseTimer({
         </div>
       )}
 
-      {repSetIdx >= 0 && (phase === "rest" || phase === "done") && (
+      {/* a Skill Check logs its result once, in its own panel (it also counts in your totals) */}
+      {repSetIdx >= 0 && !exercise.check && (phase === "rest" || phase === "done") && (
         <div className="mt-3 pt-3 border-t border-zinc-700 flex items-center gap-2">
           <span className="text-sm text-zinc-300 flex-1">{tx(LOG_LABEL[openHold ? "seconds" : unit], { n: repSetIdx + 1 })}</span>
           <button

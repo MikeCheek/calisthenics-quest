@@ -158,7 +158,9 @@ function useCalisthenicsSession(userDoc: UserDoc | null) {
     // fit everything to the athlete's chosen session length…
     const fitted = fitSessionToMinutes(addSkillChecks(adapted, checks), minutes);
     // …and within the effort they've had energy for lately (effort.ts)
-    const balanced = balanceSession(fitted.session, effortCapacity(userDoc.effortHistory));
+    // (asked for the full session today: no trimming to recent energy either —
+    // otherwise "Use the full 45 min" could change nothing)
+    const balanced = balanceSession(fitted.session, fullLength ? null : effortCapacity(userDoc.effortHistory));
     // a block's deload week: lighter on purpose
     // a block's deload week, or else a lighter week; then how you feel today
     const eased = deload ? applyBlockPrefs(applyReadiness(applyDeload(balanced.session), readiness), userDoc.blockPrefs) : forToday(balanced.session, userDoc, readiness);
@@ -169,7 +171,7 @@ function useCalisthenicsSession(userDoc: UserDoc | null) {
     // when exercise stats update after logging, so the session just logged
     // stays on screen (its adaptations kick in on the next visit).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skillsKey, equipmentKey, focus, !!userDoc, deload, minutes, focusWhy, readiness, lighter?.from, checksWait, back?.days, JSON.stringify(userDoc?.blockPrefs ?? null)]);
+  }, [skillsKey, equipmentKey, focus, !!userDoc, deload, minutes, focusWhy, readiness, lighter?.from, checksWait, back?.days, fullLength, JSON.stringify(userDoc?.blockPrefs ?? null)]);
 
   return { todayEquipment: today_, focus, options, fitted: built?.fitted ?? null, check: built?.check ?? null, lighterBy: built?.lighterBy ?? 0, setFocusOverride, usualLength: usual, fullLengthToday: setFullToday, readiness, setReadiness, lighterWeek: lighter, comeback: back };
 }
@@ -216,10 +218,10 @@ function useSportSession(userDoc: UserDoc | null, sport: SportId) {
     // your time, balanced against your recent energy
     const adapted = adaptSession(generateSportSession(def, track, focus), track.exerciseStats, userDoc!.equipment);
     const fitted = fitSessionToMinutes(adapted, minutes);
-    const balanced = balanceSession(fitted.session, effortCapacity(userDoc?.effortHistory));
+    const balanced = balanceSession(fitted.session, fullLength ? null : effortCapacity(userDoc?.effortHistory));
     return { fitted: { ...fitted, session: { ...forToday(balanced.session, userDoc, readiness), sport: def.id } }, lighterBy: balanced.trimmed };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trackKey, focus, def, readiness, lighter?.from, JSON.stringify(userDoc?.blockPrefs ?? null)]);
+  }, [trackKey, focus, def, readiness, lighter?.from, fullLength, JSON.stringify(userDoc?.blockPrefs ?? null)]);
   return { focus, options, fitted: built?.fitted ?? null, lighterBy: built?.lighterBy ?? 0, setFocusOverride, usualLength: length?.shorter ? length : null, fullLengthToday: setFullToday, readiness, setReadiness, lighterWeek: lighter, labelOf: (f: string) => (def ? groupLabel(def, f) : f) };
 }
 
