@@ -9,6 +9,7 @@ import { useToast } from "@/context/ToastContext";
 import ExerciseTimer from "@/components/ExerciseTimer";
 import ExerciseDetailModal from "@/components/ExerciseDetailModal";
 import SkillCheckPanel from "@/components/SkillCheckPanel";
+import { cueFromTimer, type RecorderCue } from "@/components/VideoRecorder";
 import ExerciseDemo from "@/components/ExerciseDemo";
 import { TimerLog, TimerRestSample, summarizeTimerLog, bestHoldFromLog, learnedTransitionRest, cleanSets } from "@/lib/timingLearning";
 import { statKey } from "@/lib/adaptation";
@@ -98,7 +99,9 @@ export default function FocusTrainingMode() {
   };
   const lockHandlers = useRef({ togglePause: () => {}, next: () => {}, previous: () => {} });
 
+  const [checkCue, setCheckCue] = useState<RecorderCue | null>(null);
   const onTimerEvent = (e: TimerEvent) => {
+    setCheckCue((prev) => cueFromTimer(e, prev) ?? prev);
     if (e.type === "setStart" && e.sets > 1) say(e.set === e.sets ? "Last set" : "Set {a} of {b}", { a: e.set, b: e.sets }, true);
     else if (e.type === "tenLeft") say("Ten seconds", undefined, true);
     else if (e.type === "rest") say("Rest {n} seconds", { n: e.seconds });
@@ -814,6 +817,7 @@ export default function FocusTrainingMode() {
                   onChange={(v) => setCheckResults((prev) => ({ ...prev, [index]: v }))}
                   videoKey={checkVideos[index]}
                   onVideo={(v) => setCheckVideos((prev) => ({ ...prev, [index]: v }))}
+                  cue={checkCue}
                 />
               )}
             </div>

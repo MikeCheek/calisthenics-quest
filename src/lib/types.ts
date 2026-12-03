@@ -301,6 +301,7 @@ export interface ExerciseRecord {
   detail?: string;
   sets?: SetRecord[];
   checkResult?: number | boolean;
+  videoKey?: string; // the skill check was recorded (clip on this device)
   setsDone?: number; // stopped early: only this many sets were done
   fatigue?: number; // for "too hard"/skipped: how far into the session (effort.ts)
 }
@@ -323,6 +324,8 @@ export interface SessionRecord {
   exercises: ExerciseRecord[];
   records?: PersonalRecord[];
   park?: { id: string; name: string }; // where it was done, when you said
+  place?: string; // where, in your words (a park that isn't on the map, a gym, home…)
+  weather?: { temp?: number; sky: import("./weather").Sky }; // that hour's, or as you set it
   sport?: import("./sports/types").SportId; // calisthenics unless stated
 }
 

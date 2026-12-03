@@ -3,7 +3,8 @@ import { demoFor } from "./demos/catalog";
 import { keyPose } from "./demos/figure";
 import { figureShapes, fittedViewBox, Shape } from "./demos/shapes";
 import { exercisesForSkillStage } from "./exerciseHierarchy";
-import { formatSets } from "./timingLearning";
+import { holdLabel, sessionTotals } from "./sessionTotals";
+import { SKY_LABEL, type Sky } from "./weather";
 
 // ---------------------------------------------------------------------------
 // Shareable cards (story 1080x1920 or square 1080x1080), built as plain SVG
@@ -39,6 +40,9 @@ export interface CardContext {
   verifiedTotal: number;
   streak: number;
   name?: string; // only when the athlete chooses to show it
+  place?: string; // where, when the athlete adds it
+  weather?: { temp?: number; sky: Sky }; // likewise
+  photo?: boolean; // drawn over a photo or video: no background, a scrim for legibility
   locale: "en" | "it";
   tx: (english: string, vars?: Record<string, string | number>) => string;
 }
@@ -136,9 +140,13 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
       `<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#18181b"/><stop offset="1" stop-color="#09090b"/></linearGradient>` +
       `<radialGradient id="glow" cx="0.85" cy="0.1" r="0.7"><stop offset="0" stop-color="${ORANGE}" stop-opacity="0.28"/><stop offset="1" stop-color="${ORANGE}" stop-opacity="0"/></radialGradient>` +
       `<radialGradient id="glow2" cx="0.1" cy="0.95" r="0.6"><stop offset="0" stop-color="${card.kind === "session" ? ORANGE : card.kind === "verified" || card.kind === "progress" ? EMERALD : AMBER}" stop-opacity="0.16"/><stop offset="1" stop-opacity="0"/></radialGradient>` +
+      `<linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-opacity="0.8"/><stop offset="0.42" stop-opacity="0.5"/><stop offset="0.6" stop-opacity="0.12"/><stop offset="0.78" stop-opacity="0.4"/><stop offset="1" stop-opacity="0.85"/></linearGradient>` +
       `</defs>` +
-      `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H}" fill="url(#glow)"/><rect width="${W}" height="${H}" fill="url(#glow2)"/>`
+      (ctx.photo
+        ? `<rect width="${W}" height="${H}" fill="url(#scrim)"/>`
+        : `<rect width="${W}" height="${H}" fill="url(#bg)"/><rect width="${W}" height="${H}" fill="url(#glow)"/><rect width="${W}" height="${H}" fill="url(#glow2)"/>`)
   );
+  const TILE = ctx.photo ? `fill="#000000" fill-opacity="0.35"` : `fill="#ffffff" fill-opacity="0.05"`;
 
   // brand + date
   const dateISO = card.kind === "session" ? card.record.finishedAt : card.dateISO;
@@ -159,6 +167,21 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
     }
   };
 
+  // when and where, and the weather — each only when known and wanted
+  const metaLine = (withTime: boolean, maxChars = story ? 46 : 50) => {
+    const time = withTime ? new Date(dateISO).toLocaleTimeString(ctx.locale === "it" ? "it-IT" : "en-GB", { hour: "2-digit", minute: "2-digit" }) : null;
+    const meta = [
+      time,
+      ctx.place ? `@ ${ctx.place}` : null,
+      ctx.weather ? [tx(SKY_LABEL[ctx.weather.sky]), ctx.weather.temp !== undefined ? `${ctx.weather.temp}°` : null].filter(Boolean).join(" ") : null,
+    ].filter(Boolean) as string[];
+    if (!meta.length) return;
+    for (const line of wrap(meta.join("  ·  "), maxChars, 2)) {
+      parts.push(text(pad, y + 6, line, 36, SUB, { weight: 500 }));
+      y += 50;
+    }
+  };
+
   if (card.kind === "progress") {
     kicker(tx("Then vs now"), EMERALD);
     y += 20;
@@ -167,7 +190,7 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
     parts.push(text(pad, y + 4, `${dateLabel(card.fromISO, ctx.locale)} → ${dateLabel(card.dateISO, ctx.locale)}`, 34, SUB));
     y += story ? 90 : 70;
     const row = (label: string, value: string, color: string) => {
-      parts.push(`<rect x="${pad}" y="${y - 50}" width="${W - pad * 2}" height="76" rx="22" fill="#ffffff" fill-opacity="0.05"/>`);
+      parts.push(`<rect x="${pad}" y="${y - 50}" width="${W - pad * 2}" height="76" rx="22" ${TILE}/>`);
       parts.push(text(pad + 28, y, label, 34, TEXT, { weight: 600 }));
       parts.push(text(W - pad - 28, y, value, 34, color, { weight: 700, anchor: "end" }));
       y += 92;
@@ -183,6 +206,7 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
   } else if (card.kind === "verified") {
     kicker(tx("Verified in training"), EMERALD);
     headline(tx(card.label), story ? 108 : 92, story ? 16 : 18, 2);
+    metaLine(false, 30); // clear of the badge
     if (card.result) {
       y += story ? 40 : 20;
       const r = /^\d+ reps$/.test(card.result) ? tx("{n} reps", { n: card.result.split(" ")[0] }) : tx(card.result);
@@ -203,42 +227,56 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
   } else if (card.kind === "record") {
     kicker(tx("New personal best"), AMBER);
     headline(card.record.name, story ? 96 : 84, story ? 18 : 20, 2);
+    metaLine(false);
     y += story ? 50 : 20;
     const value = card.record.kind === "hold" ? `${card.record.previous}s → ${card.record.value}s` : tx("{a} → {b} reps", { a: card.record.previous, b: card.record.value });
     parts.push(text(pad, y + 40, value, story ? 120 : 100, AMBER, { weight: 800 }));
     y += story ? 110 : 80;
   } else {
     const r = card.record;
+    const sum = sessionTotals(r);
     kicker(tx("Session complete"), ORANGE);
     headline(tx(r.focusLabel), story ? 120 : 100, story ? 14 : 16, 2);
-    y += story ? 30 : 10;
-    const main = r.exercises.filter((e) => e.setTitle !== "Warm-Up" && e.setTitle !== "Final Hits");
-    const done = main.filter((e) => e.outcome === "done").length;
+    metaLine(true);
+    y += story ? 40 : 24;
+    // the numbers that say how much work it was
     const stats: [string, string][] = [
       ...(r.durationMin ? ([[`${r.durationMin}′`, tx("minutes")]] as [string, string][]) : []),
-      [`${done}/${main.length}`, tx("exercises")],
+      ...(sum.sets ? ([[`${sum.sets}`, tx("sets")]] as [string, string][]) : []),
+      ...(sum.reps ? ([[`${sum.reps}`, tx("reps")]] as [string, string][]) : []),
+      ...(sum.holdSec ? ([[holdLabel(sum.holdSec), tx("held")]] as [string, string][]) : []),
       [`+${r.xp}`, "XP"],
     ];
-    const colW = (W - pad * 2) / stats.length;
-    stats.forEach(([v, l], i) => {
+    const shown = stats.slice(0, story ? 4 : 3);
+    const colW = (W - pad * 2 + 20) / shown.length;
+    const big = shown.length > 3 ? (story ? 64 : 56) : story ? 76 : 64;
+    shown.forEach(([v, l], i) => {
       const cx = pad + colW * i;
-      parts.push(`<rect x="${cx}" y="${y - 10}" width="${colW - 20}" height="${story ? 170 : 150}" rx="28" fill="#ffffff" fill-opacity="0.05"/>`);
-      parts.push(text(cx + 30, y + (story ? 85 : 75), v, story ? 76 : 64, TEXT, { weight: 800 }));
-      parts.push(text(cx + 30, y + (story ? 135 : 120), l, 30, SUB));
+      parts.push(`<rect x="${cx}" y="${y - 10}" width="${colW - 20}" height="${story ? 170 : 150}" rx="28" ${TILE}/>`);
+      parts.push(text(cx + 28, y + (story ? 85 : 75), v, big, TEXT, { weight: 800 }));
+      parts.push(text(cx + 28, y + (story ? 135 : 120), l, 30, SUB));
     });
     y += story ? 230 : 190;
+    let lines = story ? 6 : 3;
+    for (const c of sum.checks.slice(0, story ? 2 : 1)) {
+      parts.push(`<circle cx="${pad + 18}" cy="${y - 14}" r="14" fill="${EMERALD}"/>`);
+      const result = c.result === "✓" ? "" : ` · ${/ reps$/.test(c.result) ? tx("{n} reps", { n: c.result.split(" ")[0] }) : c.result}`;
+      parts.push(text(pad + 50, y, `${tx("Verified")}: ${c.name}${result}`, 34, EMERALD, { weight: 600 }));
+      y += 60;
+      lines--;
+    }
     for (const pr of (r.records ?? []).slice(0, story ? 3 : 1)) {
       const v = pr.kind === "hold" ? `${pr.previous}s → ${pr.value}s` : tx("{a} → {b} reps", { a: pr.previous, b: pr.value });
       parts.push(`<circle cx="${pad + 18}" cy="${y - 14}" r="14" fill="${AMBER}"/>`);
       parts.push(text(pad + 50, y, `${tx("New personal best")}: ${pr.name} · ${v}`, 34, AMBER, { weight: 600 }));
       y += 60;
+      lines--;
     }
-    {
+    if (lines > 0) {
       y += 20;
-      for (const e of main.filter((x) => x.outcome === "done").slice(0, story ? 6 : 3 - Math.min(1, (r.records ?? []).length))) {
-        const sets = formatSets(e.sets);
+      for (const e of sum.top.slice(0, lines)) {
         parts.push(text(pad, y, `✓  ${e.name}`, 36, TEXT));
-        if (sets) parts.push(text(W - pad, y, sets, 32, SUB, { anchor: "end" }));
+        if (e.sets) parts.push(text(W - pad, y, e.sets, 32, SUB, { anchor: "end" }));
         y += 58;
       }
     }
@@ -249,13 +287,14 @@ export function buildCardSvg(card: ShareCard, ctx: CardContext): string {
   const figTop = Math.max(y + 20, story ? 0 : 0);
   const figH = footerTop - figTop - 30;
   const ill = illustrationFor(card);
-  if (ill && figH > 160) {
+  // (over a photo, the photo is the picture)
+  if (ill && figH > 160 && !ctx.photo) {
     parts.push(`<rect x="${pad}" y="${figTop}" width="${W - pad * 2}" height="${figH}" rx="40" fill="#ffffff" fill-opacity="0.03"/>`);
     parts.push(figure(ill, pad + 30, figTop + 20, W - pad * 2 - 60, figH - 40));
   }
 
   // footer: the headline numbers, and the name only if chosen
-  parts.push(`<line x1="${pad}" y1="${footerTop}" x2="${W - pad}" y2="${footerTop}" stroke="#ffffff" stroke-opacity="0.1" stroke-width="2"/>`);
+  parts.push(`<line x1="${pad}" y1="${footerTop}" x2="${W - pad}" y2="${footerTop}" stroke="#ffffff" stroke-opacity="${ctx.photo ? 0.3 : 0.1}" stroke-width="2"/>`);
   const fy = footerTop + (story ? 90 : 80);
   parts.push(text(pad, fy, tx("Level {n}", { n: ctx.level }), story ? 54 : 46, TEXT, { weight: 800 }));
   const right = [

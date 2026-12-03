@@ -9,7 +9,7 @@ import { translate } from "../src/lib/i18n/tx";
 // one per screen. Strings that are the same in Italian are listed below with
 // the reason, so a missing translation can't hide among them.
 const SAME_IN_ITALIAN = new Set([
-  "Coach", "Bonus", "Bonus / malus", "Skill", "Skill check", "Skill check.", "Skill Check", "Record", "Kudos", "No", // words Italian uses as they are
+  "Coach", "Bonus", "Bonus / malus", "Skill", "Skill check", "Skill check.", "Skill Check", "Record", "Kudos", "No", "Video", "Zoom", // words Italian uses as they are
   "Focus:", "In {place}", "Test: {skill} {stage}", "{skill} → {stage}", "{n} min", "~{n} min", // the same once filled in
 ]);
 

@@ -8,7 +8,7 @@
 
 import type { BodyProfile, Friend, Ping, PublicProfile, SessionRecord, SkillMastery, SkillProfile, SkillTrack, StagedSkillKey, TrainingEquipment, UserDoc } from "../types";
 import { DEFAULT_BODY, DEFAULT_EQUIPMENT, DEFAULT_NOTIFICATIONS, DEFAULT_SKILLS } from "../types";
-import type { GlobalBoardRow, GlobalBoardWrite, PairingDoc } from "../store";
+import type { GlobalBoardRow, GlobalBoardWrite, PairingDoc, SessionDetails } from "../store";
 import { boardName } from "../leaderboard";
 import type { Metric } from "../leaderboard";
 import { demoScenario } from "./flag";
@@ -215,8 +215,25 @@ export async function dismissPing(_uid: string, pingId: string): Promise<void> {
   emitPings();
 }
 
+export function newSessionId(_uid: string): string {
+  return `demo-session-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
 export async function saveSessionRecord(_uid: string, record: SessionRecord): Promise<void> {
-  state.sessions.unshift({ ...clone(record), id: `demo-session-${Date.now()}` });
+  state.sessions.unshift({ ...clone(record), id: record.id ?? newSessionId(_uid) });
+}
+
+export async function updateSessionDetails(_uid: string, sessionId: string, d: SessionDetails): Promise<void> {
+  state.sessions = state.sessions.map((s) => {
+    if (s.id !== sessionId) return s;
+    const next: SessionRecord = { ...s };
+    if (d.place) next.place = d.place;
+    else delete next.place;
+    if (d.weather) next.weather = clone(d.weather);
+    else delete next.weather;
+    if (d.dropPark) delete next.park;
+    return next;
+  });
 }
 
 export async function fetchSessionsBetween(_uid: string, fromISO: string, toISO: string): Promise<SessionRecord[]> {

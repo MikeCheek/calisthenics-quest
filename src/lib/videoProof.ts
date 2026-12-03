@@ -51,9 +51,24 @@ export async function clearClips(): Promise<void> {
 }
 
 // The first container this browser can record (Safari: mp4; others: webm).
+export const RECORDER_MIMES = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp8", "video/webm", "video/webm;codecs=vp9"];
+
+/**
+ * how long a clip of this check may run: the hold plus time to get into
+ * position and a few seconds over; reps and "did it" get a fixed allowance
+ */
+export function clipMaxSeconds(spec: { kind: "hold" | "reps" | "pass"; target: number } | undefined): number {
+  if (!spec) return MAX_SECONDS;
+  if (spec.kind === "hold") return Math.min(120, Math.max(MAX_SECONDS, Math.ceil(spec.target * 1.5) + 12));
+  if (spec.kind === "reps") return Math.min(120, Math.max(30, spec.target * 4 + 12));
+  return 45;
+}
+
 export function pickRecorderMime(): string | undefined {
   if (typeof MediaRecorder === "undefined") return undefined;
-  return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find((m) => MediaRecorder.isTypeSupported(m));
+  // H.264 in MP4 first: it plays everywhere (iPhone included) and shares as
+  // a normal video; VP9 last — some phones record it as black frames
+  return RECORDER_MIMES.find((m) => MediaRecorder.isTypeSupported(m));
 }
 
 export function clipExtension(mime: string): string {

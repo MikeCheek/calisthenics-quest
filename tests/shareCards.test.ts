@@ -53,9 +53,13 @@ test("every card kind renders at the right size with no missing values", () => {
 test("the right numbers land on the card", () => {
   const session = buildCardSvg(CARDS[0], ctx("story"));
   assert.match(session, /42′/);
-  assert.match(session, /2\/3/); // exercises done / main exercises
-  assert.match(session, /\+146/);
+  assert.match(session, />2<.*>sets</); // work sets done
+  assert.match(session, />12<.*>reps</);
+  assert.match(session, />12s<.*>held</);
+  assert.ok(!/exercises</.test(session), "no exercise count");
   assert.match(session, /10 → 12 reps/);
+  const unlogged = { ...record, exercises: record.exercises.map((e) => ({ ...e, sets: undefined })) };
+  assert.match(buildCardSvg({ kind: "session", record: unlogged }, ctx("square")), /\+146/, "XP when there's room");
   assert.match(buildCardSvg(CARDS[1], ctx("story")), />8s</);
   assert.match(buildCardSvg(CARDS[2], ctx("story")), />14 reps</);
 });
@@ -106,4 +110,17 @@ test("the progress card leads with the strength change, then skills and exercise
   const noStrength = { ...(CARDS[4] as Extract<ShareCard, { kind: "progress" }>), strength: null };
   assert.ok(buildCardSvg(noStrength, ctx("square")).includes("+3 skill stages"));
   assert.ok(buildCardSvg({ ...noStrength, stages: 0 }, ctx("square")).includes("Level 8 → 14"));
+});
+
+test("place and weather go on the card only when given; over a photo there's no background", () => {
+  const plain = buildCardSvg(CARDS[0], ctx("story"));
+  assert.ok(!plain.includes("@ "));
+  const it = buildCardSvg(CARDS[0], { ...ctx("story", "it"), place: "Parco Sempione", weather: { sky: "clear", temp: 21 } });
+  assert.match(it, /@ Parco Sempione/);
+  assert.match(it, /Sole 21°/);
+  const verified = buildCardSvg(CARDS[1], { ...ctx("story"), place: "Home" });
+  assert.match(verified, /@ Home/);
+  const photo = buildCardSvg(CARDS[0], { ...ctx("story"), photo: true });
+  assert.ok(!photo.includes('fill="url(#bg)"') && photo.includes('fill="url(#scrim)"'));
+  assert.ok(!/<svg x=/.test(photo), "the photo is the picture: no stick figure");
 });

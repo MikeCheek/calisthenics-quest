@@ -95,6 +95,7 @@ export function buildSessionRecord(
           detail: f.detail,
           sets: f.sets,
           checkResult: f.checkResult,
+          videoKey: f.checkVideoKey,
           ...(f.setsDone !== undefined ? { setsDone: f.setsDone } : {}),
           ...(f.outcome !== "done" && f.fatigue !== undefined ? { fatigue: f.fatigue } : {}),
         }))

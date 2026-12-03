@@ -9,7 +9,11 @@ import {
   fetchSessionsBetween,
   updateProgress,
   updateSessionRecord,
+  updateSessionDetails,
 } from "@/lib/store";
+import { holdLabel, sessionTotals, withDetails } from "@/lib/sessionTotals";
+import { SKIES, SKY_LABEL, type Sky } from "@/lib/weather";
+import type { ShareCard } from "@/lib/shareCards";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { correctToDone } from "@/lib/adaptation";
@@ -32,10 +36,15 @@ import {
   CalendarDays,
   Share2,
   FileDown,
+  MapPin,
+  CloudSun,
+  Pencil,
+  BadgeCheck,
+  Image as ImageIcon,
 } from "lucide-react";
 import { buildTcx, canExportTcx, tcxFileName } from "@/lib/workoutExport";
 import { downloadBlob } from "@/lib/shareImage";
-import ShareSheet from "@/components/ShareSheet";
+import ShareSheet, { type SessionDetailsEdit } from "@/components/ShareSheet";
 import { localizeDetail } from "@/lib/i18n/detail";
 
 // Monday-first calendar for the visible month, plus that month's sessions
@@ -106,6 +115,19 @@ export default function SessionHistory({ userDoc }: { userDoc: UserDoc }) {
     }
   };
 
+  // where a past session was done, and its weather, as the athlete sets them
+  const saveDetails = async (session: SessionRecord, d: SessionDetailsEdit) => {
+    if (!session.id) return;
+    const next = withDetails(session, d);
+    setSessions((prev) => prev?.map((s) => (s.id === session.id ? next : s)) ?? prev);
+    try {
+      await updateSessionDetails(userDoc.uid, session.id, { ...d, dropPark: !!session.park && d.place !== session.park.name });
+    } catch {
+      setSessions((prev) => prev?.map((s) => (s.id === session.id ? session : s)) ?? prev);
+      toast.error("Couldn't save that — try again.");
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     setSessions(null);
@@ -119,6 +141,12 @@ export default function SessionHistory({ userDoc }: { userDoc: UserDoc }) {
       cancelled = true;
     };
   }, [month, userDoc.uid]);
+
+  // places you've trained at this month, to pick from
+  const places = useMemo(
+    () => [...new Set((sessions ?? []).map((s) => s.place ?? s.park?.name).filter((x): x is string => !!x))].slice(0, 6),
+    [sessions],
+  );
 
   const byDay = useMemo(() => {
     const m = new Map<string, SessionRecord[]>();
@@ -285,6 +313,8 @@ export default function SessionHistory({ userDoc }: { userDoc: UserDoc }) {
             }
             fmtLocale={fmtLocale}
             onMarkDone={s.id ? (i) => markDone(s, i) : undefined}
+            onDetails={s.id ? (d) => saveDetails(s, d) : undefined}
+            places={places}
           />
         ))}
       </div>
@@ -352,12 +382,16 @@ function SessionCard({
   onToggle,
   fmtLocale,
   onMarkDone,
+  onDetails,
+  places,
 }: {
   session: SessionRecord;
   open: boolean;
   onToggle: () => void;
   fmtLocale: string;
   onMarkDone?: (exerciseIndex: number) => void;
+  onDetails?: (d: SessionDetailsEdit) => void;
+  places: string[];
 }) {
   const { tx } = useLanguage();
   const main = session.exercises.filter(
@@ -367,13 +401,18 @@ function SessionCard({
   const skipped = main.filter((e) => e.outcome === "skipped").length;
   const hard = main.filter((e) => e.outcome === "tooHard").length;
   const when = new Date(session.finishedAt);
-  const [sharing, setSharing] = useState(false);
+  const [sharing, setSharing] = useState<ShareCard | null>(null);
+  const [editing, setEditing] = useState(false);
+  const totals = sessionTotals(session);
+  const place = session.place ?? session.park?.name;
 
   return (
     <div className="panel overflow-hidden">
       <ShareSheet
-        card={sharing ? { kind: "session", record: session } : null}
-        onClose={() => setSharing(false)}
+        card={sharing}
+        session={session}
+        onDetails={onDetails}
+        onClose={() => setSharing(null)}
       />
       <button
         onClick={onToggle}
@@ -405,9 +444,9 @@ function SessionCard({
               <Trophy size={12} className="text-amber-400" />
             ) : null}
           </div>
-          {session.park && (
+          {place && (
             <div className="text-xs text-orange-300/90 truncate">
-              {tx("at {park}", { park: session.park.name })}
+              {tx("at {park}", { park: place })}
             </div>
           )}
           <div className="text-xs text-muted flex items-center gap-2.5 mt-0.5">
@@ -440,7 +479,80 @@ function SessionCard({
         />
       </button>
       {open && (
-        <ul className="border-t border-zinc-800 px-3.5 py-2.5 space-y-1.5">
+        <div className="border-t border-zinc-800 px-3.5 pt-3 space-y-3">
+          {/* the summary: how much work it was, where, the weather */}
+          <div className="grid grid-cols-4 gap-1.5 text-center" aria-label={tx("Summary")}>
+            {[
+              session.durationMin ? [`${session.durationMin}′`, tx("minutes")] : null,
+              totals.sets ? [`${totals.sets}`, tx("sets")] : null,
+              totals.reps ? [`${totals.reps}`, tx("reps")] : null,
+              totals.holdSec ? [holdLabel(totals.holdSec), tx("held")] : null,
+              [`+${session.xp}`, "XP"],
+            ]
+              .filter((x): x is string[] => !!x)
+              .slice(0, 4)
+              .map(([v, l]) => (
+                <div key={l} className="rounded-lg bg-zinc-800/50 py-2">
+                  <div className="text-sm text-zinc-100 stat-mono">{v}</div>
+                  <div className="text-xs text-muted">{l}</div>
+                </div>
+              ))}
+          </div>
+          {editing && onDetails ? (
+            <DetailsForm
+              session={session}
+              places={places}
+              onCancel={() => setEditing(false)}
+              onSave={(d) => {
+                onDetails(d);
+                setEditing(false);
+              }}
+            />
+          ) : (
+            <div className="flex items-center gap-3 text-xs text-zinc-400">
+              <span className="flex items-center gap-1 min-w-0">
+                <MapPin size={12} className="shrink-0" />
+                <span className="truncate">{place ?? tx("No place")}</span>
+              </span>
+              <span className="flex items-center gap-1 shrink-0">
+                <CloudSun size={12} />
+                {session.weather
+                  ? `${tx(SKY_LABEL[session.weather.sky])}${session.weather.temp !== undefined ? ` ${session.weather.temp}°` : ""}`
+                  : tx("No weather")}
+              </span>
+              {onDetails && (
+                <button
+                  onClick={() => setEditing(true)}
+                  className="ml-auto shrink-0 min-h-9 px-2 -mr-2 text-zinc-300 hover:text-zinc-100 flex items-center gap-1"
+                >
+                  <Pencil size={12} /> {tx("Edit")}
+                </button>
+              )}
+            </div>
+          )}
+          {/* its cards, as they were at the end of it */}
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar -mx-3.5 px-3.5" aria-label={tx("Cards")}>
+            <CardButton icon={<ImageIcon size={13} />} label={tx("Session card")} onClick={() => setSharing({ kind: "session", record: session })} />
+            {session.records?.map((r) => (
+              <CardButton
+                key={`c${r.name}${r.kind}`}
+                icon={<Trophy size={13} className="text-amber-400" />}
+                label={r.name}
+                onClick={() => setSharing({ kind: "record", record: r, dateISO: session.finishedAt })}
+              />
+            ))}
+            {totals.checks.map((c) => (
+              <CardButton
+                key={`v${c.name}`}
+                icon={<BadgeCheck size={13} className="text-emerald-400" />}
+                label={c.name}
+                onClick={() =>
+                  setSharing({ kind: "verified", label: c.name, result: c.result === "✓" ? undefined : c.result, dateISO: session.finishedAt, videoKey: c.videoKey })
+                }
+              />
+            ))}
+          </div>
+        <ul className="border-t border-zinc-800 -mx-3.5 px-3.5 py-2.5 space-y-1.5">
           {session.records?.map((r) => (
             <li
               key={`r${r.name}${r.kind}`}
@@ -467,7 +579,7 @@ function SessionCard({
           ))}
           <li className="pt-1.5">
             <button
-              onClick={() => setSharing(true)}
+              onClick={() => setSharing({ kind: "session", record: session })}
               className="w-full py-2 rounded-xl border border-zinc-700 text-xs text-zinc-300 hover:border-orange-500 hover:text-zinc-100 flex items-center justify-center gap-1.5"
             >
               <Share2 size={13} /> {tx("Share")}
@@ -490,7 +602,99 @@ function SessionCard({
             )}
           </li>
         </ul>
+        </div>
       )}
+    </div>
+  );
+}
+
+function CardButton({ icon, label, onClick }: { icon: React.ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className="shrink-0 max-w-[12rem] min-h-9 px-2.5 rounded-lg border border-zinc-700 text-xs text-zinc-300 hover:border-orange-500 hover:text-zinc-100 flex items-center gap-1.5"
+    >
+      {icon}
+      <span className="truncate">{label}</span>
+    </button>
+  );
+}
+
+// where a past session was done, and the weather — your places this month
+// one tap away
+function DetailsForm({
+  session,
+  places,
+  onSave,
+  onCancel,
+}: {
+  session: SessionRecord;
+  places: string[];
+  onSave: (d: SessionDetailsEdit) => void;
+  onCancel: () => void;
+}) {
+  const { tx } = useLanguage();
+  const [place, setPlace] = useState(session.place ?? session.park?.name ?? "");
+  const [sky, setSky] = useState<Sky | null>(session.weather?.sky ?? null);
+  const [temp, setTemp] = useState(session.weather?.temp !== undefined ? String(session.weather.temp) : "");
+  const chip = (on: boolean) =>
+    `min-h-9 px-2.5 rounded-lg border text-xs ${on ? "border-orange-400 bg-orange-500/10 text-zinc-100" : "border-zinc-700 text-zinc-400 hover:text-zinc-200"}`;
+  const save = () =>
+    onSave({
+      place: place.trim().slice(0, 40) || null,
+      weather: sky ? { sky, ...(temp !== "" && Number.isFinite(Number(temp)) ? { temp: Math.round(Number(temp)) } : {}) } : null,
+    });
+  return (
+    <div className="rounded-xl border border-zinc-700 p-3 space-y-2.5">
+      <label className="block text-xs text-zinc-400">
+        {tx("Where you trained")}
+        <input
+          value={place}
+          onChange={(e) => setPlace(e.target.value)}
+          maxLength={40}
+          placeholder={tx("A park, a gym, home…")}
+          className="mt-1 w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-2 text-sm text-zinc-100 placeholder:text-muted"
+        />
+      </label>
+      {places.filter((p) => p !== place).length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {places
+            .filter((p) => p !== place)
+            .map((p) => (
+              <button key={p} onClick={() => setPlace(p)} className={chip(false)}>
+                {p}
+              </button>
+            ))}
+        </div>
+      )}
+      <div className="text-xs text-zinc-400">{tx("Weather")}</div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {SKIES.map((k) => (
+          <button key={k} onClick={() => setSky(sky === k ? null : k)} aria-pressed={sky === k} className={chip(sky === k)}>
+            {tx(SKY_LABEL[k])}
+          </button>
+        ))}
+        <label className="flex items-center gap-1 text-xs text-zinc-400">
+          <input
+            type="number"
+            inputMode="numeric"
+            value={temp}
+            onChange={(e) => setTemp(e.target.value)}
+            placeholder="18"
+            aria-label={tx("Temperature (°C)")}
+            className="w-14 bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-sm text-zinc-100 placeholder:text-muted"
+          />
+          °C
+        </label>
+      </div>
+      <div className="flex gap-2">
+        <button onClick={onCancel} className="flex-1 min-h-10 rounded-lg border border-zinc-700 text-sm text-zinc-300">
+          {tx("Cancel")}
+        </button>
+        <button onClick={save} className="flex-1 min-h-10 rounded-lg bg-orange-500 hover:bg-orange-400 text-zinc-950 text-sm font-medium">
+          {tx("Save")}
+        </button>
+      </div>
     </div>
   );
 }

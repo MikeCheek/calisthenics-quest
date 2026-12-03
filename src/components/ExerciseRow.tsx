@@ -5,6 +5,7 @@ import { Exercise } from "@/lib/types";
 import ExerciseTimer from "@/components/ExerciseTimer";
 import ExerciseDetailModal from "@/components/ExerciseDetailModal";
 import SkillCheckPanel from "@/components/SkillCheckPanel";
+import { cueFromTimer, type RecorderCue } from "@/components/VideoRecorder";
 import { TimerLog, bestHoldFromLog } from "@/lib/timingLearning";
 import { Check, Clock, Play, Minus, Plus, RotateCcw, ArrowDownCircle, Info, SkipForward, Sparkles, History, HeartCrack, MoreHorizontal } from "lucide-react";
 import RowMenu from "@/components/RowMenu";
@@ -68,6 +69,7 @@ export default function ExerciseRow({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [checkCue, setCheckCue] = useState<RecorderCue | null>(null);
   const { tx, locale } = useLanguage();
   // once opened, the timer stays mounted (just hidden) so hiding it doesn't
   // throw away its progress or the timing it has recorded
@@ -269,7 +271,13 @@ export default function ExerciseRow({
 
             {timerMounted && (
               <div className={timerOpen ? "" : "hidden"}>
-                <ExerciseTimer key={exercise.name} exercise={displayedExercise} onLog={onTimerLog} onStopEarly={onStopEarly} />
+                <ExerciseTimer
+                  key={exercise.name}
+                  exercise={displayedExercise}
+                  onLog={onTimerLog}
+                  onStopEarly={onStopEarly}
+                  onEvent={exercise.check ? (e) => setCheckCue((prev) => cueFromTimer(e, prev) ?? prev) : undefined}
+                />
               </div>
             )}
             {exercise.check && onCheckChange && (
@@ -280,6 +288,7 @@ export default function ExerciseRow({
                 onChange={onCheckChange}
                 videoKey={checkVideoKey}
                 onVideo={onCheckVideo}
+                cue={checkCue}
               />
             )}
           </div>

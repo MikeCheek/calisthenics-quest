@@ -177,3 +177,31 @@ export async function fetchForecast(p: Place): Promise<Forecast> {
   }
   return data;
 }
+
+// ---- the weather a session was done in (for its card) ----
+
+export type Sky = "clear" | "cloudy" | "fog" | "rain" | "snow" | "storm";
+export const SKIES: Sky[] = ["clear", "cloudy", "rain", "snow", "fog", "storm"];
+export const SKY_LABEL: Record<Sky, string> = { clear: "Sunny", cloudy: "Cloudy", fog: "Foggy", rain: "Rainy", snow: "Snowy", storm: "Stormy" };
+
+/** a WMO weather code, in a word */
+export function skyOf(code: number): Sky {
+  if (code <= 1) return "clear";
+  if (code <= 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "snow";
+  if (code >= 95) return "storm";
+  return code >= 51 ? "rain" : "cloudy";
+}
+
+/** the weather this hour, from the forecast Today already fetched (no new request) */
+export function weatherNow(now = new Date()): { temp: number; sky: Sky } | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "null") as { data: Forecast } | null;
+    if (!c?.data?.hourly) return null;
+    const h = hoursOf(c.data, localDay(now)).find((x) => x.hour === now.getHours());
+    return h ? { temp: Math.round(h.temp), sky: skyOf(h.code) } : null;
+  } catch {
+    return null;
+  }
+}
