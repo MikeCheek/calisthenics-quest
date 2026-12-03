@@ -1,4 +1,5 @@
 import { settleWrite } from "./offlineWrites";
+import { weatherNow } from "./weather";
 import { readTodayPark } from "./todayPark";
 import { nextStreak } from "./weekStreak";
 import { SPORTS, isExtraSport } from "./sports";
@@ -20,7 +21,7 @@ import { applyCheckResults, syncClaims } from "./verification";
 import { buildSessionRecord, detectRecords, recordLastTimes } from "./sessionHistory";
 import { addToWeek } from "./leaderboard";
 import { ensureCurrentWeekMissions, bumpMissions } from "./missions";
-import { updateProgress, syncPublicProfile, saveSessionRecord, setGlobalBoardEntry, addFeedItem, recordParkVisit } from "./store";
+import { updateProgress, syncPublicProfile, saveSessionRecord, newSessionId, setGlobalBoardEntry, addFeedItem, recordParkVisit } from "./store";
 import { feedItemFor, sharesActivity } from "./feed";
 import { levelFromXp } from "./xp";
 
@@ -235,11 +236,15 @@ export async function completeSession(
   });
   if (sport) sessionRecord.sport = sport;
   // where it was done, if you said (todayPark.ts): on the session, and as a visit to the park
+  // the weather that hour, from the forecast Today already has
+  const sky = weatherNow();
+  if (sky) sessionRecord.weather = sky;
   const park = readTodayPark();
   if (park && park !== "none") {
     sessionRecord.park = park;
     recordParkVisit(park.id, userDoc.uid).catch(() => {});
   }
+  sessionRecord.id = newSessionId(userDoc.uid);
   await settleWrite(saveSessionRecord(userDoc.uid, sessionRecord)).catch(() => {});
   report.sessionRecord = sessionRecord; // for the share card
   // friends see it in their feed, unless sharing is off (feed.ts)

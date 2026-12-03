@@ -4,8 +4,8 @@ import { CheckSpec } from "@/lib/types";
 import { validateCheckValue } from "@/lib/verification";
 import { BadgeCheck, Minus, Plus, Timer, Video } from "lucide-react";
 import { useEffect, useState } from "react";
-import VideoRecorder from "@/components/VideoRecorder";
-import { canRecordVideo, clipExtension, saveClip } from "@/lib/videoProof";
+import VideoRecorder, { type RecorderCue } from "@/components/VideoRecorder";
+import { canRecordVideo, clipExtension, clipMaxSeconds, loadClip, saveClip } from "@/lib/videoProof";
 import { useLanguage } from "@/context/LanguageContext";
 
 // Logs the result of a Skill Check. Holds are filled in from the timer's
@@ -18,6 +18,7 @@ export default function SkillCheckPanel({
   onChange,
   videoKey,
   onVideo,
+  cue,
 }: {
   spec: CheckSpec;
   value: number | boolean | undefined;
@@ -25,11 +26,14 @@ export default function SkillCheckPanel({
   onChange: (v: number | boolean | undefined) => void;
   videoKey?: string;
   onVideo?: (key: string | undefined) => void;
+  // the exercise timer's start and end, so a recording follows the attempt
+  cue?: RecorderCue | null;
 }) {
   const { tx } = useLanguage();
   const [recording, setRecording] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
   useEffect(() => setCanRecord(canRecordVideo()), []);
+  // kept as soon as the recording stops: moving on can't lose it
   const keepClip = async (blob: Blob) => {
     const key = `${spec.key}-${Date.now()}.${clipExtension(blob.type)}`;
     try {
@@ -38,7 +42,16 @@ export default function SkillCheckPanel({
     } catch {
       // storage full / unavailable: the check still counts without video
     }
-    setRecording(false);
+  };
+  const [watching, setWatching] = useState<string | null>(null);
+  useEffect(() => {
+    if (!watching) return;
+    return () => URL.revokeObjectURL(watching);
+  }, [watching]);
+  const watch = async () => {
+    if (watching) return setWatching(null);
+    const blob = videoKey ? await loadClip(videoKey).catch(() => undefined) : undefined;
+    if (blob) setWatching(URL.createObjectURL(blob));
   };
   const effective = value ?? (spec.kind === "hold" && timerBest !== null ? timerBest : undefined);
   const error = effective === undefined ? null : validateCheckValue(spec, effective);
@@ -112,28 +125,49 @@ export default function SkillCheckPanel({
           <Timer size={11} /> {tx("Filled in from the timer's best clean attempt")}
         </div>
       )}
-      {onVideo && canRecord && (
+      {onVideo && canRecord && !recording && (
         <div className="flex items-center gap-2 pt-1">
           {videoKey ? (
             <>
               <span className="text-xs text-emerald-300 flex items-center gap-1.5">
                 <Video size={13} /> {tx("Clip attached — saved on this device")}
               </span>
-              <button onClick={() => onVideo(undefined)} className="text-xs text-muted hover:text-zinc-300 ml-auto">
+              <button onClick={watch} className="text-xs text-zinc-300 hover:text-zinc-100 ml-auto min-h-9 px-1">
+                {tx(watching ? "Hide" : "Watch")}
+              </button>
+              <button
+                onClick={() => {
+                  setWatching(null);
+                  onVideo(undefined);
+                }}
+                className="text-xs text-muted hover:text-zinc-300 min-h-9 px-1"
+              >
                 {tx("Remove")}
               </button>
             </>
           ) : (
             <button
               onClick={() => setRecording(true)}
-              className="text-xs px-2.5 py-1.5 rounded-lg border border-zinc-700 text-zinc-300 hover:border-red-400 hover:text-red-300 flex items-center gap-1.5"
+              className="text-xs px-2.5 py-1.5 min-h-9 rounded-lg border border-zinc-700 text-zinc-300 hover:border-red-400 hover:text-red-300 flex items-center gap-1.5"
             >
               <Video size={13} /> {tx("Record your attempt (optional)")}
             </button>
           )}
         </div>
       )}
-      <VideoRecorder open={recording} onClose={() => setRecording(false)} onClip={keepClip} />
+      {watching && !recording && (
+        <video src={`${watching}#t=0.001`} controls playsInline muted preload="metadata" className="w-full max-h-72 rounded-xl bg-black object-contain" />
+      )}
+      {onVideo && (
+        <VideoRecorder
+          open={recording}
+          onClose={() => setRecording(false)}
+          onClip={keepClip}
+          onDiscard={() => onVideo(undefined)}
+          maxSeconds={clipMaxSeconds(spec)}
+          cue={cue}
+        />
+      )}
       {error && <div className="text-xs text-orange-400">{tx(error)} — {tx("it won't be applied as is.")}</div>}
       {!error && effective !== undefined && (
         <div className={`text-xs ${hit ? "text-emerald-400" : "text-zinc-400"}`}>

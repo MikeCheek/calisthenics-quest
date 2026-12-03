@@ -905,3 +905,20 @@ test("an open skill card shows its stages and the move, with its buttons in reac
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a past session: its summary, a place and weather set afterwards, and its card", async ({ page }) => {
+  await page.goto("/profile");
+  const session = page.locator("button[aria-expanded]").filter({ hasText: /\+\d+/ }).first();
+  await session.click();
+  await expect(page.getByLabel("Summary").getByText("sets")).toBeVisible();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByPlaceholder("A park, a gym, home…").fill("Parco Sempione");
+  await page.getByRole("button", { name: "Sunny" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(session.getByText("at Parco Sempione")).toBeVisible();
+  await page.getByRole("button", { name: "Session card" }).click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("textbox", { name: "Where you trained" })).toHaveValue("Parco Sempione");
+  await expect(sheet.getByRole("button", { name: "Sunny" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.getByRole("img", { name: "Share card" })).toBeVisible();
+});

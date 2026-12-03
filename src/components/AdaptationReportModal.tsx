@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTrainingSession } from "@/context/TrainingSessionContext";
 import { describeSuggestion } from "@/lib/adaptation";
 import { MASTERY_LABEL, SKILL_FIELD_LABEL } from "@/lib/types";
 import Modal from "@/components/Modal";
 import { TrendingUp, TrendingDown, Brain, BadgeCheck, HelpCircle, Ban, Trophy, Share2, Sparkles, Flame } from "lucide-react";
 import { summaryLines } from "@/lib/sessionSummary";
-import ShareSheet from "@/components/ShareSheet";
+import ShareSheet, { type SessionDetailsEdit } from "@/components/ShareSheet";
+import { updateSessionDetails } from "@/lib/store";
+import { withDetails } from "@/lib/sessionTotals";
 import type { ShareCard } from "@/lib/shareCards";
 import { useAuth } from "@/context/AuthContext";
 import { BASELINE_KEYS } from "@/lib/verification";
@@ -49,9 +51,17 @@ export default function AdaptationReportModal() {
   const { report, summary, clearReport, resolveSuggestion } = useTrainingSession();
   const [busy, setBusy] = useState<string | null>(null);
   const [shareCard, setShareCard] = useState<ShareCard | null>(null);
+  // a place or weather added while sharing, kept on the session
+  const [details, setDetails] = useState<SessionDetailsEdit | null>(null);
+  useEffect(() => setDetails(null), [report]);
   const { userDoc } = useAuth();
   const { tx, locale } = useLanguage();
   if (!report) return null;
+  const record = report.sessionRecord && details ? withDetails(report.sessionRecord, details) : report.sessionRecord;
+  const saveDetails = (d: SessionDetailsEdit) => {
+    setDetails(d);
+    if (userDoc && record?.id) updateSessionDetails(userDoc.uid, record.id, { ...d, dropPark: !!record.park && d.place !== record.park.name }).catch(() => {});
+  };
   const ahead = userDoc && !report.stageUps ? nextUp(userDoc, locale) : null; // (another sport's track has its own rhythm)
   const lines = summary ? summaryLines(summary.celebration, summary.xpGained) : null;
   const hasCoachNews =
@@ -104,7 +114,7 @@ export default function AdaptationReportModal() {
         )}
         {report.sessionRecord && (
           <button
-            onClick={() => setShareCard({ kind: "session", record: report.sessionRecord! })}
+            onClick={() => setShareCard({ kind: "session", record: record! })}
             className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-400 text-zinc-950 text-sm font-medium flex items-center justify-center gap-2"
           >
             <Share2 size={16} /> {tx("Share your session")}
@@ -244,7 +254,7 @@ export default function AdaptationReportModal() {
         </button>
       </div>
     </Modal>
-    <ShareSheet card={shareCard} onClose={() => setShareCard(null)} />
+    <ShareSheet card={shareCard} session={record} onDetails={saveDetails} onClose={() => setShareCard(null)} />
     </>
   );
 }

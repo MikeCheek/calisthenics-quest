@@ -332,8 +332,31 @@ function withoutUndefined<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
 }
 
+// an id for a session before it's written, so it can be edited right after
+// (its place, its weather) even while the write waits to go out offline
+export function newSessionId(uid: string): string {
+  return doc(collection(db, "users", uid, "sessions")).id;
+}
+
 export async function saveSessionRecord(uid: string, record: SessionRecord): Promise<void> {
-  await addDoc(collection(db, "users", uid, "sessions"), withoutUndefined(record));
+  const { id, ...data } = record;
+  if (id) await setDoc(doc(db, "users", uid, "sessions", id), withoutUndefined(data));
+  else await addDoc(collection(db, "users", uid, "sessions"), withoutUndefined(record));
+}
+
+export interface SessionDetails {
+  place: string | null; // null: none
+  weather: SessionRecord["weather"] | null;
+  dropPark?: boolean; // the place was changed away from the park it was logged at
+}
+
+// Where a past session was done, and its weather, as the athlete set them.
+export async function updateSessionDetails(uid: string, sessionId: string, d: SessionDetails): Promise<void> {
+  await updateDoc(doc(db, "users", uid, "sessions", sessionId), {
+    place: d.place ?? deleteField(),
+    weather: d.weather ? withoutUndefined(d.weather) : deleteField(),
+    ...(d.dropPark ? { park: deleteField() } : {}),
+  });
 }
 
 // Sessions finished in [fromISO, toISO), newest first.
