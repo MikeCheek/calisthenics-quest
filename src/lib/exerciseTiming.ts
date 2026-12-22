@@ -51,6 +51,22 @@ export function parseTiming(rawDetail: string): ExerciseTiming {
   return { sets: sets || 1, workSeconds: null, isTimed: false };
 }
 
+// A ladder or pyramid: a rep count for each set ("7 x 1-2-3-4-3-2-1 reps").
+// Three numbers or more, so "3 x 8-10 reps" stays a range. null = not a ladder.
+const LADDER = /^(\d+)(\s*x\s*)(\d+(?:-\d+){2,})(?=\s*reps?\b)/i;
+export function repLadder(detail: string): number[] | null {
+  const m = detail.match(LADDER);
+  return m ? m[3].split("-").map(Number).slice(0, parseInt(m[1], 10)) : null;
+}
+
+/** the same ladder with only its first `sets` steps; it never grows past its own */
+function cutLadder(detail: string, sets: number): string {
+  return detail.replace(LADDER, (_m, _n, x: string, steps: string) => {
+    const kept = steps.split("-").slice(0, Math.max(1, sets));
+    return `${kept.length}${x}${kept.join("-")}`;
+  });
+}
+
 // Bumps the leading "N x" set count in a detail string by `delta`, clamped
 // to a sane range. Used for the per-exercise easier/harder buttons — a
 // local, in-session adjustment, not a change to the underlying progression.
@@ -58,6 +74,8 @@ export function adjustDetail(detail: string, delta: number): string {
   const match = detail.match(/^(\d+)((?:-\d+)?\s*x.*)$/i);
   if (!match) return detail;
   const current = parseInt(match[1], 10);
+  // at least three steps, or it would read as a range
+  if (repLadder(detail)) return cutLadder(detail, Math.max(3, current + delta));
   const next = Math.min(10, Math.max(1, current + delta));
   return `${next}${match[2]}`;
 }
@@ -86,6 +104,8 @@ function estimateExerciseSeconds(ex: Exercise): number {
   // estimate from whatever rep count the detail text actually mentions (a
   // range like "8-10 reps" averages to 9; if nothing parses, fall back to a
   // reasonable default rather than treating it as instant).
+  const ladder = repLadder(ex.detail);
+  if (ladder) return ladder.reduce((a, b) => a + b, 0) * AVG_SECONDS_PER_REP + Math.max(0, ladder.length - 1) * ex.restSeconds;
   const repMatch = ex.detail.match(/(\d+)(?:-(\d+))?\s*reps?/i);
   let avgReps = 8;
   if (repMatch) {
@@ -163,7 +183,9 @@ export function countUnit(detail: string): CountUnit {
 
 // the lower end of the prescribed count ("3 x 8-10 reps" → 8, "3 x 1-2 laps" → 1);
 // null = "max", undefined = not stated
-export function targetCount(detail: string): number | null | undefined {
+export function targetCount(detail: string, set = 1): number | null | undefined {
+  const ladder = repLadder(detail); // each set has its own
+  if (ladder) return ladder[Math.min(set, ladder.length) - 1];
   const m = detail.match(/(\d+)(?:-\d+)?\s*(?:reps?|laps?|attempts?|steps?)\b/i) ?? detail.match(/^\d+\s*x\s*(\d+)(?:-\d+)?\s*(?:$|[,(])/i);
   if (m) return parseInt(m[1], 10);
   return /max/i.test(detail) ? null : undefined;

@@ -407,6 +407,51 @@ test("build a session: pick exercises, save it, start it", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a challenge: the muscle-up death cycle gives each set its own target", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/challenges");
+  await page.getByRole("button", { name: /Muscle-up death cycle/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Muscle-up death cycle" });
+  await sheet.getByLabel(/Warm up first/).uncheck();
+  await sheet.getByRole("button", { name: "Do it now" }).click();
+  await expect(page.getByText(/^1 \/ 1 ·/)).toBeVisible();
+  await expect(page.getByText("Reps in this set: 1")).toBeVisible();
+  await page.getByRole("button", { name: "Start set 1" }).click();
+  await page.getByRole("button", { name: "Done with set 1" }).click();
+  await expect(page.getByText("Reps in the next set: 2")).toBeVisible();
+  await page.getByRole("button", { name: "Skip rest" }).click();
+  await expect(page.getByText("Reps in this set: 2")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("a challenge at the end of today's session, and off again", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/challenges");
+  await page.getByRole("button", { name: /Pull-up pyramid/ }).click();
+  await page.getByRole("button", { name: "Finish today's session with it" }).click();
+  await page.goto("/training");
+  await expect(page.getByText("Today ends with")).toBeVisible();
+  await expect(page.getByText("9 × 1-2-3-4-5-4-3-2-1 reps")).toBeVisible();
+  await page.getByRole("button", { name: "Remove Pull-up pyramid" }).click();
+  await expect(page.getByText("9 × 1-2-3-4-5-4-3-2-1 reps")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("send a challenge to a friend; theirs opens from the card", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/challenges");
+  await page.getByRole("button", { name: /Muscle-up death cycle/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Muscle-up death cycle" });
+  await sheet.getByRole("button", { name: /^Challenge / }).first().click();
+  await expect(sheet.getByText("Sent!")).toBeVisible();
+  // the demo friend sends one back
+  const card = page.getByRole("region", { name: /^Nudge from/ });
+  await expect(card.getByText(/challenges you: Pull-up pyramid/)).toBeVisible();
+  await card.getByRole("button", { name: "I'm in — show me" }).click();
+  await expect(page.getByRole("dialog", { name: "Pull-up pyramid" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("a training block: start it from Skills, Today leans on it", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("/skills");

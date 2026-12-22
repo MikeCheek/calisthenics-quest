@@ -3,6 +3,7 @@ import { SKILL_FIELD_LABEL } from "./types";
 import { STAGE_LABEL } from "./stageOrder";
 import { translate } from "./i18n/tx";
 import { currentWeekKey } from "./missions";
+import { getChallenge } from "./challenges";
 
 // ---------------------------------------------------------------------------
 // Nudges between friends: funny, personalised lines, picked at random (or
@@ -119,8 +120,13 @@ export const NUDGES: NudgeDef[] = [
     when: (c) => c.senderStreak >= 1 && c.friendStreak >= 1,
     vars: (c) => ({ ss: c.senderStreak, rs: c.friendStreak }),
   },
+  // a named challenge (challenges.ts), sent from its own page: vars.c is its
+  // id, and its name and reps are filled in when it's shown
+  { id: "h-challenge", mood: "challenge", text: "{sender} challenges you: {ex} ({scheme}). Are you in?", when: () => false },
   { id: "h-personal-best", mood: "challenge", text: "{sender} dares you to beat one personal best today." },
 ];
+
+export const CHALLENGE_NUDGE = "h-challenge";
 
 const BY_ID = new Map(NUDGES.map((n) => [n.id, n]));
 
@@ -128,6 +134,14 @@ export interface Nudge {
   id: string;
   vars: Vars;
 }
+
+export const challengeNudge = (challengeId: string, sender: string, name: string): Nudge => ({
+  id: CHALLENGE_NUDGE,
+  vars: { sender: firstName(sender), name: firstName(name), c: challengeId },
+});
+
+/** the challenge a nudge proposes, if it does */
+export const nudgeChallenge = (n: Nudge | undefined | null) => (n?.id === CHALLENGE_NUDGE ? getChallenge(n.vars.c) : null);
 
 const firstName = (s: string | undefined) => (s ?? "").trim().split(/\s+/)[0] || "Athlete";
 const thisWeek = (w: WeekStats | undefined, key: string) => (w && w.key === key ? { sessions: w.sessions, xp: w.xp } : { sessions: 0, xp: 0 });
@@ -163,6 +177,12 @@ export function renderNudge(locale: Locale, n: Nudge): string | null {
   if (!def) return null;
   const vars: Vars = { ...n.vars };
   for (const k of ["skill", "stage"]) if (typeof vars[k] === "string") vars[k] = translate(locale, vars[k] as string);
+  if (n.id === CHALLENGE_NUDGE) {
+    const c = nudgeChallenge(n);
+    if (!c) return null;
+    vars.ex = c.name;
+    vars.scheme = c.scheme;
+  }
   return translate(locale, def.text, vars);
 }
 
@@ -181,6 +201,7 @@ export function validNudge(raw: unknown): Nudge | null {
     else if (typeof v === "string" && v.length <= 40) clean[k] = v.replace(/[\u0000-\u001f]/g, "");
     else return null;
   }
+  if (id === CHALLENGE_NUDGE && !getChallenge(clean.c)) return null;
   return { id, vars: clean };
 }
 

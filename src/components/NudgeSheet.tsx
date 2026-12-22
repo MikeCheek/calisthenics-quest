@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Dices, Send } from "lucide-react";
+import Link from "next/link";
+import { Dices, Send, Swords } from "lucide-react";
 import Modal from "./Modal";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
@@ -140,6 +141,11 @@ export default function NudgeSheet({ friend, onClose, onSent }: { friend: Friend
               <Dices size={16} />
             </button>
           </div>
+        )}
+        {mood === "challenge" && !own && (
+          <Link href="/challenges" className="text-sm text-orange-300 hover:text-orange-200 min-h-11 flex items-center gap-1.5">
+            <Swords size={15} aria-hidden /> {tx("Or pick a full challenge to send")}
+          </Link>
         )}
         {!own && <p className="text-xs text-muted">{tx("They'll see it in their own language.")}</p>}
 

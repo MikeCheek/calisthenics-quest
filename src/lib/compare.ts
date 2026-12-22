@@ -3,7 +3,7 @@ import { ASSESSMENT_AREAS } from "./assessment";
 import { findExerciseSource } from "./exerciseLookup";
 import { exerciseDifficulty } from "./effort";
 import { statKey } from "./adaptation";
-import { parseTiming } from "./exerciseTiming";
+import { parseTiming, repLadder } from "./exerciseTiming";
 import { STAGE_ORDER } from "./stageOrder";
 import { skillsAt } from "./skillHistory";
 import { levelFromXp } from "./xp";
@@ -163,7 +163,12 @@ export function exerciseLines(sessions: Pick<SessionRecord, "exercises">[]): Map
         // "3 x 5 reps, 4s descent" is reps, even with a tempo in seconds
         const timed = t.isTimed && !/\breps?\b/i.test(e.detail);
         const per: number = timed ? t.workSeconds ?? 0 : parseInt((e.detail.replace(/^\d+(?:-\d+)?\s*x\s*/i, "").match(/^(\d+)/) ?? [])[1] ?? "0", 10);
-        if (per > 0) {
+        const ladder = repLadder(e.detail);
+        if (ladder) {
+          kind = "reps";
+          values = ladder.slice(0, e.setsDone ?? ladder.length);
+          estimated = true;
+        } else if (per > 0) {
           kind = timed ? "hold" : "reps";
           values = Array.from({ length: e.setsDone ?? t.sets }, () => per);
           estimated = true;

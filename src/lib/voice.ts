@@ -13,6 +13,8 @@ const PREF_KEY = "barquests:voice";
 // seconds". Parenthetical notes are dropped — they read badly aloud.
 export function speakableDetail(detail: string, locale: Locale): string {
   let s = detail.replace(/\s*\([^)]*\)/g, "").trim();
+  // a ladder is read step by step, not as a range
+  s = s.replace(/\d+(?:-\d+){2,}/g, (steps) => steps.split("-").join(", "));
   if (locale === "it") {
     // "4 x max reps" reads as "4 serie, massimo ripetizioni"; everything else
     // goes through the shared written translation ("slow descent", "each

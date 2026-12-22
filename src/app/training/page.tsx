@@ -6,13 +6,15 @@ import TodayAdjustments from "@/components/TodayAdjustments";
 import { askParkFirst } from "@/components/parks/ParkPrompt";
 import TodayEquipmentBanner from "@/components/today/TodayEquipmentBanner";
 import { SPORT_META } from "@/lib/sports";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useTrainingSession } from "@/context/TrainingSessionContext";
 import Nav from "@/components/Nav";
 import SessionView from "@/components/SessionView";
+import TodayChallenge from "@/components/challenges/TodayChallenge";
+import { withChallenge } from "@/lib/challenges";
 import PlanReviewButton from "@/components/PlanReviewButton";
 import TrainSwitcher from "@/components/TrainSwitcher";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
@@ -62,7 +64,7 @@ export default function TrainingPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const { sport, focus, options, fitted, lighterBy, setFocusOverride, todayEquipment, labelOf, usualLength, fullLengthToday, readiness, setReadiness, lighterWeek, comeback } = useTodaysSession(userDoc);
+  const { sport, focus, options, fitted, challenge, setChallenge, lighterBy, setFocusOverride, todayEquipment, labelOf, usualLength, fullLengthToday, readiness, setReadiness, lighterWeek, comeback } = useTodaysSession(userDoc);
 
   // an AI-applied version only replaces the base session for as long as
   // it's actually for today's same focus — switching focus should show a
@@ -71,9 +73,11 @@ export default function TrainingPage() {
     setAiAppliedSession(null);
   }, [focus]);
 
-  const displayedSession = aiAppliedSession ?? fitted?.session ?? null;
+  // the plan (what the AI review reads and edits), then the challenge added to it
+  const planned = aiAppliedSession ?? fitted?.session ?? null;
+  const displayedSession = useMemo(() => (planned ? withChallenge(planned, challenge) : null), [planned, challenge]);
 
-  if (loading || !userDoc || !displayedSession) {
+  if (loading || !userDoc || !planned || !displayedSession) {
     return <PageLoading variant="today" />;
   }
 
@@ -189,9 +193,11 @@ export default function TrainingPage() {
           onStartFocusMode={() => askParkFirst(userDoc).then(() => startSession(displayedSession))}
         />
 
+        {sport === "calisthenics" && !(completed || globalCompleted) && <TodayChallenge challenge={challenge} onRemove={() => setChallenge(null)} />}
+
         {!(completed || globalCompleted) && (
           <PlanReviewButton
-            session={displayedSession}
+            session={planned}
             skills={userDoc.skills}
             history={historySummary(userDoc.exerciseStats, userDoc.claims)}
             equipment={userDoc.equipment}

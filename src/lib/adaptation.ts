@@ -1,4 +1,5 @@
 import { feedbackWeight } from "./effort";
+import { isChallengeSet } from "./challenges";
 import {
   Exercise,
   ExerciseBest,
@@ -148,6 +149,7 @@ export function applyExerciseFeedback(
   for (const fb of feedback) {
     if (HIERARCHY_EXEMPT_SETS.has(fb.setTitle)) continue; // warm-up / finisher: same for everyone
     if (fb.check) continue; // skill checks are handled by verification.ts
+    if (isChallengeSet(fb.setTitle) && !fb.hurt) continue; // a challenge's numbers aren't picked for you
     const s = get(fb.name);
     s.last = nowISO;
 
@@ -407,7 +409,7 @@ export function applySkillFeedback(
   const delta: Partial<Record<StagedSkillKey, number>> = {};
 
   for (const fb of feedback) {
-    if (HIERARCHY_EXEMPT_SETS.has(fb.setTitle) || fb.check || fb.hurt) continue;
+    if (HIERARCHY_EXEMPT_SETS.has(fb.setTitle) || isChallengeSet(fb.setTitle) || fb.check || fb.hurt) continue;
     const loc = exerciseStage(fb.name);
     if (!loc) continue;
     const userStage = (skills as unknown as Record<string, string>)[loc.skill] ?? "none";
