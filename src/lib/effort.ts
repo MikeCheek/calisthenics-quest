@@ -1,5 +1,5 @@
 import type { Exercise, TrainingSession } from "./types";
-import { parseTiming } from "./exerciseTiming";
+import { adjustDetail, repLadder, parseTiming } from "./exerciseTiming";
 import { exerciseRung, exerciseStage, HIERARCHY_EXEMPT_SETS } from "./exerciseHierarchy";
 import { levelForSkillStage } from "./levelPath";
 import { tuning } from "./tuning";
@@ -43,7 +43,11 @@ export function setLoad(detail: string): number {
   if (t.isTimed && t.workSeconds) base = t.workSeconds >= 45 ? 1.4 : t.workSeconds >= 30 ? 1.2 : 1;
   else {
     const reps = detail.replace(/^\d+(?:-\d+)?\s*x\s*/i, "").match(/^(\d+)/);
-    if (reps) base = parseInt(reps[1], 10) >= 20 ? 1.4 : parseInt(reps[1], 10) >= 12 ? 1.2 : 1;
+    const ladder = repLadder(detail); // a ladder weighs as its average set
+    if (ladder) {
+      const avg = ladder.reduce((a, b) => a + b, 0) / ladder.length;
+      base = avg >= 20 ? 1.4 : avg >= 12 ? 1.2 : 1;
+    } else if (reps) base = parseInt(reps[1], 10) >= 20 ? 1.4 : parseInt(reps[1], 10) >= 12 ? 1.2 : 1;
   }
   return +Math.min(1.5, base * sides).toFixed(2);
 }
@@ -97,6 +101,10 @@ export function easeUpTarget(fatigue: number): number {
 const dropSet = (ex: Exercise, minSets: number): Exercise | null => {
   const m = ex.detail.match(/^(\d+)((?:-\d+)?\s*x.*)$/i);
   if (!m || parseInt(m[1], 10) <= minSets) return null;
+  if (repLadder(ex.detail)) {
+    const detail = adjustDetail(ex.detail, -1);
+    return detail === ex.detail ? null : { ...ex, detail };
+  }
   return { ...ex, detail: `${parseInt(m[1], 10) - 1}${m[2]}` };
 };
 

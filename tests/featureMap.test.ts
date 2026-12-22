@@ -50,7 +50,7 @@ test("the current page (and tab) is marked", () => {
 
 test("every screen is in the menu", () => {
   const linked = new Set(ALL_FEATURES.map((f) => f.href.split(/[?#]/)[0]));
-  for (const route of ["/training", "/plan", "/library", "/build", "/parks", "/wheel", "/skills", "/compare", "/profile", "/coach", "/friends", "/about"]) {
+  for (const route of ["/training", "/plan", "/library", "/build", "/challenges", "/parks", "/wheel", "/skills", "/compare", "/profile", "/coach", "/friends", "/about"]) {
     assert.ok(linked.has(route), route);
   }
 });

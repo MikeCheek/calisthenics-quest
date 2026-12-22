@@ -13,7 +13,7 @@ import { boardName } from "../leaderboard";
 import type { Metric } from "../leaderboard";
 import { demoScenario } from "./flag";
 import { DEMO_FRIEND_PROFILES, DEMO_FRIENDS, DEMO_GLOBAL_BOARD, DEMO_UID, demoSessions, demoUserDoc } from "./fixture";
-import { pickNudge, renderNudge } from "../nudges";
+import { CHALLENGE_NUDGE, challengeNudge, pickNudge, renderNudge } from "../nudges";
 import type { CachedPark, OsmCell, ParkReport, ParkStats, Reaction, UserParkDoc } from "../parks";
 import type { FeedItem } from "../feed";
 
@@ -192,7 +192,8 @@ export async function sendPing(
   setTimeout(() => {
     const me = state.users.get(DEMO_UID);
     const ctx = { sender: first, name: (me?.displayName ?? "Alex").split(" ")[0], senderWeek: { sessions: 0, xp: 0 }, friendWeek: { sessions: 0, xp: 0 }, senderStreak: 0, friendStreak: 0, friendLevel: 1 };
-    const nudge = pickNudge(ctx, { mood: "challenge" });
+    // sent them a named challenge? they send one back
+    const nudge = _nudge?.id === CHALLENGE_NUDGE ? challengeNudge("pull-pyramid", first, ctx.name) : pickNudge(ctx, { mood: "challenge" });
     state.pings = [{ id: `demo-ping-${Date.now()}`, fromUid: toUid, fromName: first, message: renderNudge("en", nudge) ?? "", nudge, kind: "nudge", createdAtISO: at() }, ...state.pings];
     emitPings();
   }, 4000);

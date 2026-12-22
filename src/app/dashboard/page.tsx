@@ -49,7 +49,7 @@ export default function TodayPage() {
     startSession,
     expand,
   } = useTrainingSession();
-  const { sport, focus, fitted, check, lighterBy, todayEquipment, labelOf, usualLength, fullLengthToday, readiness, setReadiness, lighterWeek, comeback, options, setFocusOverride } = useTodaysSession(userDoc);
+  const { sport, focus, fitted, session: todaysSession, check, lighterBy, todayEquipment, labelOf, usualLength, fullLengthToday, readiness, setReadiness, lighterWeek, comeback, options, setFocusOverride } = useTodaysSession(userDoc);
   const [focusSheet, setFocusSheet] = useState(false);
   const [weekSessions, setWeekSessions] = useState<SessionRecord[]>([]);
 
@@ -75,7 +75,7 @@ export default function TodayPage() {
   }, [uid, sessionsDone]);
 
   const now = useMemo(() => new Date(), []);
-  if (loading || !userDoc || !fitted || !focus)
+  if (loading || !userDoc || !fitted || !todaysSession || !focus)
     return <PageLoading variant="today" />;
 
   const level = levelProgress(userDoc.xp).level;
@@ -133,7 +133,7 @@ export default function TodayPage() {
         <div className="space-y-4 md:space-y-0 md:grid md:grid-cols-12 md:gap-5 md:items-start">
           <div className="space-y-4 md:col-span-7">
             <TodaySessionCard
-              session={fitted.session}
+              session={todaysSession}
               focusLabel={labelOf(focus)}
               inProgress={!!activeSession && !activeCompleted}
               doneToday={doneToday}
@@ -148,8 +148,8 @@ export default function TodayPage() {
               where={outdoor && !doneToday ? tx(!todayEquipment ? "Usual spot" : todayEquipment.kind === "park" ? todayEquipment.label : "At home") : undefined}
               onStart={() =>
                 outdoor
-                  ? askParkFirst(userDoc).then(() => startSession(fitted.session))
-                  : startSession(fitted.session)
+                  ? askParkFirst(userDoc).then(() => startSession(todaysSession))
+                  : startSession(todaysSession)
               }
               onResume={expand}
             />

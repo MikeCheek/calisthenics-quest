@@ -35,6 +35,7 @@ How this is enforced:
 │   ├── plan              ✅  Week plan
 │   ├── library           ✅  Exercise library
 │   ├── build             ✅  Build a session
+│   ├── challenges        ✅  Challenges
 │   └── parks             ✅  Bar parks near you
 │
 ├── skills                ✅  Skills                        ── bottom tab "Skills"
@@ -73,7 +74,7 @@ Server routes (not pages):
     └── parks/osm         🌐  per-address rate limit
 ```
 
-The bottom tab bar on phones (and the sidebar on desktop) groups pages under five sections. A page lights up its section's tab: `/training`, `/plan`, `/library` and `/build` light up **Today**; `/compare` lights up **Skills**; `/wheel` lights up **Coach**; `/friend/…` lights up **Crew**.
+The bottom tab bar on phones (and the sidebar on desktop) groups pages under five sections. A page lights up its section's tab: `/training`, `/plan`, `/library`, `/build` and `/challenges` light up **Today**; `/compare` lights up **Skills**; `/wheel` lights up **Coach**; `/friend/…` lights up **Crew**.
 
 ## On every signed-in page
 
@@ -180,6 +181,13 @@ These come from the root layout and the navigation, so they're available everywh
 - Pick exercises from the library, set the sets, add a warm-up, and start in guided mode.
 - Save your own sessions to reuse.
 - A session made only of yoga (or only Pilates) exercises counts for that sport.
+
+### `/challenges` — Challenges ✅
+- Named challenges by level: ladders such as the muscle-up death cycle (1-2-3-4-3-2-1), rounds, EMOMs, hold banks.
+- **Do it now**, with or without a warm-up. In a ladder, the timer shows each set's own reps.
+- **Finish today's session with it** (calisthenics): added to the end of today's session, for the day, on this device.
+- **Add to a session I'm building**, on `/build`.
+- **Challenge a friend**: sent as a nudge; their card opens it (`?c=<id>`).
 
 ### `/parks` — Bar parks near you ✅ (calisthenics)
 - Full-screen map of outdoor bars from OpenStreetMap, served through `/api/parks/osm` and cached in Firestore.

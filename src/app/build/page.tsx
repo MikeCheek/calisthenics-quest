@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Minus, Play, Plus, Save, Trash2, X, BookOpen } from "lucide-react";
+import { ArrowDown, ArrowUp, Minus, Play, Plus, Save, Trash2, X, BookOpen, Swords } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { useToast } from "@/context/ToastContext";
@@ -15,6 +15,7 @@ import ExerciseBrowser, { readDraft, writeDraft, type BuildDraft } from "@/compo
 import { updateProgress } from "@/lib/store";
 import { findEntry } from "@/lib/exerciseLibrary";
 import { MAX_ITEMS, MAX_SAVED_WORKOUTS, buildCustomSession, newWorkoutId, setsOf, withSets, type CustomWorkout } from "@/lib/customSession";
+import { getChallenge } from "@/lib/challenges";
 import { localizeDetail } from "@/lib/i18n/detail";
 
 // Build a session of your own: pick exercises from the library, set the
@@ -136,7 +137,8 @@ export default function BuildPage() {
           ) : (
             <ol className="space-y-2">
               {draft.items.map((it, i) => {
-                const entry = findEntry(it.name);
+                const challenge = getChallenge(it.challenge);
+                const entry = challenge ? undefined : findEntry(it.name);
                 const detail = entry ? (it.sets ? withSets(entry.exercise.detail, it.sets) : entry.exercise.detail) : "";
                 const n = it.sets ?? setsOf(entry?.exercise.detail ?? "3 x");
                 return (
@@ -145,7 +147,7 @@ export default function BuildPage() {
                       <span className="stat-mono text-xs text-zinc-400 w-4 mt-0.5">{i + 1}</span>
                       <span className="flex-1 min-w-0">
                         <span className="block text-sm text-zinc-100">{it.name}</span>
-                        <span className="block text-xs text-zinc-400">{localizeDetail(detail, locale)}</span>
+                        <span className="block text-xs text-zinc-400">{challenge ? `${tx("Challenge")} · ${challenge.scheme}` : localizeDetail(detail, locale)}</span>
                       </span>
                       <button onClick={() => remove(i)} className="p-2 -m-1 text-zinc-400 hover:text-red-300" aria-label={tx("Remove {ex}", { ex: it.name })}>
                         <X size={16} />
@@ -160,7 +162,8 @@ export default function BuildPage() {
                           <ArrowDown size={16} />
                         </button>
                       </span>
-                      <span className="flex items-center gap-2" role="group" aria-label={tx("Sets for {ex}", { ex: it.name })}>
+                      {/* a challenge's sets are the challenge */}
+                      {!challenge && <span className="flex items-center gap-2" role="group" aria-label={tx("Sets for {ex}", { ex: it.name })}>
                         <button onClick={() => setItemSets(i, n - 1)} className="w-10 h-10 rounded-lg border border-zinc-600 text-zinc-100 flex items-center justify-center" aria-label={tx("Fewer sets")}>
                           <Minus size={16} />
                         </button>
@@ -168,7 +171,7 @@ export default function BuildPage() {
                         <button onClick={() => setItemSets(i, n + 1)} className="w-10 h-10 rounded-lg border border-zinc-600 text-zinc-100 flex items-center justify-center" aria-label={tx("More sets")}>
                           <Plus size={16} />
                         </button>
-                      </span>
+                      </span>}
                     </div>
                   </li>
                 );
@@ -227,6 +230,10 @@ export default function BuildPage() {
           )}
         </section>
 
+        <Link href="/challenges" className="panel p-3 flex items-center gap-3 hover:border-orange-500/60">
+          <Swords size={20} className="text-orange-400" />
+          <span className="flex-1 text-sm text-zinc-100">{tx("Add a challenge to your session")}</span>
+        </Link>
         <Link href="/library" className="panel p-3 flex items-center gap-3 hover:border-orange-500/60">
           <BookOpen size={20} className="text-orange-400" />
           <span className="flex-1 text-sm text-zinc-100">{tx("Browse the exercise library")}</span>

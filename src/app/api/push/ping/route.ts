@@ -5,7 +5,7 @@ import { pushContext, pushToUser } from "@/lib/server/push";
 import { SharedRateLimiter } from "@/lib/server/rateLimit";
 import { translate } from "@/lib/i18n/tx";
 import { pickReminderLine } from "@/lib/reminderMessages";
-import { cleanCustomNudge, renderNudge, validNudge, validReply } from "@/lib/nudges";
+import { cleanCustomNudge, nudgeChallenge, renderNudge, validNudge, validReply } from "@/lib/nudges";
 import type { Locale } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
         ? { title: translate(locale, "{name} gave you kudos 👏", { name }), body: translate(locale, "For your last session. Keep it going!"), url: "/friends", tag: "kudos" }
         : kind === "nudge_reply"
         ? { title: translate(locale, "{name} replied to your nudge", { name }), body: translate(locale, reply!.text), url: "/friends", tag: "nudge-reply" }
-        : { title: translate(locale, "{name} is nudging you", { name }), body: nudgeText, url: "/dashboard", tag: "friend-nudge" };
+        : { title: translate(locale, "{name} is nudging you", { name }), body: nudgeText, url: nudgeChallenge(nudge) ? `/challenges?c=${nudgeChallenge(nudge)!.id}` : "/dashboard", tag: "friend-nudge" };
     const sent = await pushToUser(ctx, toUid, data, recipient);
     return NextResponse.json({ sent });
   } catch (e) {

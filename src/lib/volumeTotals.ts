@@ -1,5 +1,5 @@
 import type { ExerciseRecord, SessionRecord } from "./types";
-import { parseTiming } from "./exerciseTiming";
+import { parseTiming, repLadder } from "./exerciseTiming";
 import { statKey } from "./adaptation";
 
 // ---------------------------------------------------------------------------
@@ -57,6 +57,8 @@ export function exerciseVolume(e: Pick<ExerciseRecord, "outcome" | "detail" | "s
   // "3 x 8-10 reps": the low end of the number after the set count;
   // "3 x max reps" and attempt-based work have no number to assume
   if (!/^\d+(?:-\d+)?\s*x\s*/i.test(detail) || /\b(attempts?|steps|laps)\b/i.test(detail)) return NONE;
+  const ladder = repLadder(detail);
+  if (ladder) return { reps: ladder.slice(0, timing.sets).reduce((a, b) => a + b, 0) * sides, holdSec: 0, estimated: true };
   const n = detail.replace(/^\d+(?:-\d+)?\s*x\s*/i, "").match(/^(\d+)/);
   if (!n) return NONE;
   return { reps: timing.sets * parseInt(n[1], 10) * sides, holdSec: 0, estimated: true };

@@ -9,6 +9,7 @@ import { findEntry, type LibraryEntry } from "./exerciseLibrary";
 import { pickWarmupFor } from "./warmupFinisher";
 import { SPORTS } from "./sports";
 import type { Area } from "./compare";
+import { challengeSets, getChallenge, type Challenge } from "./challenges";
 
 // ---------------------------------------------------------------------------
 // Sessions you put together yourself: one exercise "right now" from the
@@ -20,6 +21,7 @@ import type { Area } from "./compare";
 export interface CustomItem {
   name: string; // a library exercise
   sets?: number; // instead of the exercise's own
+  challenge?: string; // a challenge's id (challenges.ts); name is then the challenge's
 }
 
 export interface CustomWorkout {
@@ -82,7 +84,10 @@ export function buildCustomSession(
   const entries = items
     .map((i) => ({ item: i, entry: findEntry(i.name) }))
     .filter((x) => x.entry) as { item: CustomItem; entry: LibraryEntry }[];
-  if (!entries.length) return null;
+  // challenges keep their own sets and rest, after the exercises
+  const challenges = items.map((i) => getChallenge(i.challenge)).filter((c): c is Challenge => !!c);
+  const challengeBlocks = challenges.flatMap(challengeSets);
+  if (!entries.length && !challengeBlocks.length) return null;
   const now = opts.now ?? new Date();
   const dateISO = now.toISOString().slice(0, 10);
   const exercises: Exercise[] = entries.map(({ item, entry }) => ({
@@ -92,7 +97,7 @@ export function buildCustomSession(
       : entry.exercise.detail,
   }));
   // one sport's exercises only: that sport's warm-up, and the session counts for it
-  const sport = entries.every(
+  const sport = entries.length > 0 && !challengeBlocks.length && entries.every(
     (e) => e.entry.sport && e.entry.sport === entries[0].entry.sport,
   )
     ? entries[0].entry.sport
@@ -111,7 +116,7 @@ export function buildCustomSession(
     });
   } else if (opts.warmup) {
     const w = pickWarmupFor(
-      exercises.map((e) => ({
+      [...exercises, ...challengeBlocks.flatMap((b) => b.exercises)].map((e) => ({
         name: e.name,
         detail: e.detail,
         setTitle: "Your session",
@@ -122,16 +127,21 @@ export function buildCustomSession(
     if (w.length)
       sets.push({ track: "warmup", title: "Warm-Up", exercises: w });
   }
-  sets.push(main);
+  if (exercises.length) sets.push(main);
+  sets.push(...challengeBlocks);
   return {
     id: `custom-${now.getTime()}`,
     dateISO,
     focusLabel: name.trim().slice(0, 40) || "Your session",
     sets,
-    estXp: 15 + exercises.length * 8,
+    estXp: 15 + (exercises.length + challengeBlocks.reduce((n, b) => n + b.exercises.length, 0)) * 8,
     ...(sport ? { sport } : {}),
   };
 }
+
+/** a challenge on its own, as a session named after it */
+export const challengeSession = (c: Challenge, opts: { warmup: boolean; equipment: TrainingEquipment }) =>
+  buildCustomSession(c.name, [{ name: c.name, challenge: c.id }], opts);
 
 export const newWorkoutId = () =>
   `w-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;

@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 export type FeatureIcon =
-  | "play" | "calendar" | "book" | "list" | "map" | "dice"
+  | "play" | "calendar" | "book" | "list" | "map" | "dice" | "swords"
   | "layers" | "target" | "badge" | "trophy" | "compare" | "award" | "scale" | "sigma" | "history" | "trend"
   | "chat" | "bulb"
   | "users" | "activity" | "medal" | "flag" | "handshake"
@@ -37,6 +37,7 @@ export const FEATURE_GROUPS: FeatureGroup[] = [
       { id: "plan", label: "Week plan", hint: "The sessions ahead this week", href: "/plan", icon: "calendar", keywords: "schedule settimana piano" },
       { id: "library", label: "Exercise library", hint: "Every exercise, how to do it, do it now", href: "/library", icon: "book", keywords: "exercises esercizi libreria how to" },
       { id: "build", label: "Build a session", hint: "Pick exercises and save your own", href: "/build", icon: "list", keywords: "custom workout crea sessione" },
+      { id: "challenges", label: "Challenges", hint: "Death cycles, pyramids and rounds to do or send", href: "/challenges", icon: "swords", keywords: "sfida sfide challenge pyramid piramide ladder scala emom death cycle muscle-up amici friends" },
       { id: "parks", label: "Bar parks near you", hint: "Outdoor bars on the map, with their kit", href: "/parks", icon: "map", keywords: "park outdoor parco mappa map street workout" },
       { id: "wheel", label: "Bonus wheel", hint: "Spin for an extra exercise and XP", href: "/wheel", icon: "dice", keywords: "spin ruota bonus bet scommessa" },
     ],

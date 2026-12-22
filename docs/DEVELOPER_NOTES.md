@@ -1425,6 +1425,14 @@ running the same review per day or per side, which is a reasonable future
 extension but a deliberately separate scope decision here, not an
 oversight.
 
+## Challenges (`lib/challenges.ts`, `/challenges`)
+
+A challenge is data: an id, a name, a scheme and its blocks (one per round) of library exercises with their own sets and rest. To add one, append it to `CHALLENGES` and put its blurb in `phrases.it.ts`; `tests/challenges.test.ts` checks the rest. Never rename an id: nudges and saved sessions store it.
+
+- **Ladders** are written as a rep count per set: `7 x 1-2-3-4-3-2-1 reps`. `repLadder` (`exerciseTiming.ts`) reads them, and needs three numbers or more so `8-10` stays a range. The set count must match the number of steps.
+- **Learning**: a challenge's numbers aren't picked for the athlete, so its blocks don't feed `exerciseStats` or skill progress (`isChallengeSet`). "This hurts" still does. Reps, records and XP count as usual.
+- **Sending one** uses the `h-challenge` nudge, which carries only the id; no Firestore rule changed.
+
 ## Friends, pairing, and read-only friend profiles
 
 Several real gaps closed at once here, all building on infrastructure that

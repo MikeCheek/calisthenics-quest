@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Exercise } from "@/lib/types";
-import { countUnit, isOpenHold, parseTiming, targetCount, type CountUnit } from "@/lib/exerciseTiming";
+import { countUnit, isOpenHold, parseTiming, repLadder, targetCount, type CountUnit } from "@/lib/exerciseTiming";
 import { TimerLog, EMPTY_TIMER_LOG } from "@/lib/timingLearning";
 import { loadTimer, saveTimer, secondsLeftOf } from "@/lib/activeSession";
 
@@ -54,8 +54,6 @@ export default function ExerciseTimer({
 }) {
   const timing = parseTiming(exercise.detail);
   const { tx } = useLanguage();
-  // lower end of the prescribed count ("3 x 8-10 reps" -> 8, "1-2 laps" -> 1); null = max
-  const targetReps = targetCount(exercise.detail);
   const unit = countUnit(exercise.detail);
   const openHold = timing.isTimed && isOpenHold(exercise.detail);
   // a max hold, a skill check or an "accumulate" target: the countdown is the
@@ -74,6 +72,10 @@ export default function ExerciseTimer({
   const firedComplete = useRef(false);
 
   const isLastSet = set >= timing.sets;
+  // lower end of the prescribed count ("3 x 8-10 reps" -> 8, "1-2 laps" -> 1); null = max;
+  // a ladder has a different one for each set
+  const targetReps = targetCount(exercise.detail, set);
+  const ladder = repLadder(exercise.detail);
 
   // ---- raw timing capture (wall clock, so throttled intervals don't lie) ----
   const logRef = useRef<TimerLog>({ ...EMPTY_TIMER_LOG, sets: [], rests: [] });
@@ -130,7 +132,7 @@ export default function ExerciseTimer({
   const repSetIdx = timing.isTimed && !openHold ? -1 : logRef.current.sets.length - 1;
   const lastLogged = [...repLog].reverse().find((r) => r !== undefined);
   const heldNow = Math.round(logRef.current.sets[repSetIdx]?.activeSec ?? 0);
-  const repDefault = openHold ? heldNow || 10 : lastLogged ?? targetReps ?? (unit === "laps" ? 1 : 5);
+  const repDefault = openHold ? heldNow || 10 : (ladder ? targetCount(exercise.detail, repSetIdx + 1) : lastLogged ?? targetReps) ?? (unit === "laps" ? 1 : 5);
   const step = openHold ? 5 : 1;
   const logReps = (v: number) => {
     const sample = logRef.current.sets[repSetIdx];
@@ -450,6 +452,22 @@ export default function ExerciseTimer({
           </button>
         )}
       </div>
+
+      {ladder && phase !== "done" && (
+        <div className="mb-3 text-center">
+          <p className="stat-mono text-2xl text-zinc-100" aria-live="polite">
+            {phase === "rest" ? tx("Reps in the next set: {n}", { n: ladder[Math.min(set, ladder.length - 1)] }) : tx("Reps in this set: {n}", { n: ladder[Math.min(set, ladder.length) - 1] })}
+          </p>
+          <p className="stat-mono text-sm mt-1" aria-hidden="true">
+            {ladder.map((n, i) => (
+              <span key={i} className={i + 1 < set || (i + 1 === set && phase === "rest") ? "text-emerald-400" : i + 1 === set || (i === set && phase === "rest") ? "text-orange-400" : "text-zinc-400"}>
+                {i > 0 && <span className="text-zinc-400"> · </span>}
+                {n}
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
 
       {phase === "done" ? (
         <div className="flex items-center gap-2 text-emerald-400 text-sm py-2 justify-center">

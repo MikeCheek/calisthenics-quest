@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { NUDGE_XP_PER_DAY, isChallengeNudge, nudgeXpLeft, renderNudge, repliesFor, validNudge, validReply } from "@/lib/nudges";
+import { NUDGE_XP_PER_DAY, isChallengeNudge, nudgeChallenge, nudgeXpLeft, renderNudge, repliesFor, validNudge, validReply } from "@/lib/nudges";
 import { awardXp } from "@/lib/sessionComplete";
 import { tuning } from "@/lib/tuning";
 import { pushToFriend } from "@/lib/pushClient";
@@ -71,6 +71,7 @@ export default function PingsListener() {
   if ((!invite && nudges.length === 0) || !userDoc) return null;
 
   const current = nudges[0];
+  const proposed = nudgeChallenge(current?.ping.nudge);
   const closeNudge = () => setNudges((q) => q.slice(1));
 
   const reply = async (replyId: string) => {
@@ -154,6 +155,16 @@ export default function PingsListener() {
             </button>
           </div>
           <div className="flex flex-wrap gap-1.5 mt-3" role="group" aria-label={tx("Reply")}>
+            {/* a named challenge: say you're in and open it */}
+            {proposed && (
+              <button
+                onClick={() => reply("on-it").then(() => router.push(`/challenges?c=${proposed.id}`))}
+                disabled={replying}
+                className="text-xs px-2.5 py-1.5 rounded-full border border-orange-500 bg-orange-500 text-zinc-950 font-medium disabled:opacity-60"
+              >
+                {tx("I'm in — show me")}
+              </button>
+            )}
             {repliesFor(current.ping.nudge?.id).map((r) => (
               <button
                 key={r.id}

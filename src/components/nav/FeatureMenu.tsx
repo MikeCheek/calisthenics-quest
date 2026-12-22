@@ -5,14 +5,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity, Award, BadgeCheck, Bell, BookOpen, CalendarDays, Dices, Dumbbell, Flag, GitCompareArrows, Globe, Handshake, History,
-  Info, Layers, Lightbulb, ListPlus, MapPin, Medal, MessageCircle, Play, Ruler, Scale, Search, ShieldCheck, Sigma, Target,
+  Info, Layers, Lightbulb, ListPlus, MapPin, Medal, MessageCircle, Play, Ruler, Scale, Search, ShieldCheck, Sigma, Swords, Target,
   TrendingUp, Trophy, Users, Vibrate, type LucideIcon,
 } from "lucide-react";
 import { useLanguage } from "@/context/LanguageContext";
 import { ALL_FEATURES, URL_EVENT, announceUrlChange, isCurrent, searchFeatures, type FeatureIcon } from "@/lib/featureMap";
 
 export const FEATURE_ICONS: Record<FeatureIcon, LucideIcon> = {
-  play: Play, calendar: CalendarDays, book: BookOpen, list: ListPlus, map: MapPin, dice: Dices,
+  play: Play, calendar: CalendarDays, book: BookOpen, list: ListPlus, map: MapPin, dice: Dices, swords: Swords,
   layers: Layers, target: Target, badge: BadgeCheck, trophy: Trophy, compare: GitCompareArrows, award: Award, scale: Scale, sigma: Sigma,
   history: History, trend: TrendingUp, chat: MessageCircle, bulb: Lightbulb, users: Users, activity: Activity, medal: Medal, flag: Flag,
   handshake: Handshake, ruler: Ruler, dumbbell: Dumbbell, bell: Bell, globe: Globe, vibrate: Vibrate, shield: ShieldCheck, info: Info,

@@ -17,6 +17,7 @@ const ROUTES = [
   "/profile?tab=settings",
   "/library",
   "/build",
+  "/challenges",
   "/plan",
   "/path",
   "/progress",

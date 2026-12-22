@@ -17,6 +17,7 @@ import { restAwareFocus } from "@/lib/muscleLoad";
 import { applyReadiness, lighterActive, lighterDay, readReadiness, saveReadiness, scaleSets, type Readiness } from "@/lib/readiness";
 import type { TrainingSession } from "@/lib/types";
 import { applyBlockPrefs } from "@/lib/trainingHabits";
+import { readTodayChallenge, saveTodayChallenge, withChallenge, type Challenge } from "@/lib/challenges";
 import { comeback as comebackOf, COMEBACK_FACTOR } from "@/lib/comeback";
 
 // Today's session, built once and shared by the Today screen and the full
@@ -231,15 +232,27 @@ export function useTodaysSession(userDoc: UserDoc | null) {
   const sport = activeSportOf(userDoc);
   const cal = useCalisthenicsSession(userDoc);
   const other = useSportSession(userDoc, sport);
+  // a challenge added to the end of today's session (challenges.ts)
+  const [challenge, setC] = useState<Challenge | null>(null);
+  useEffect(() => setC(readTodayChallenge()), []);
+  const setChallenge = useCallback((c: Challenge | null) => {
+    setC(c);
+    saveTodayChallenge(c);
+  }, []);
+  const calSession = cal.fitted?.session;
+  const session = useMemo(() => (calSession ? withChallenge(calSession, challenge) : null), [calSession, challenge]);
   if (sport === "calisthenics") {
     return {
       sport,
       ...cal,
+      challenge,
+      setChallenge,
+      session, // with the challenge; fitted.session is without
       focus: cal.focus as string | null,
       options: cal.options as string[],
       setFocusOverride: (f: string | null) => cal.setFocusOverride(f as SkillTrack | null),
       labelOf: (f: string) => FOCUS_LABEL[f as SkillTrack] ?? f,
     };
   }
-  return { sport, ...other, check: null, todayEquipment: null, comeback: null };
+  return { sport, ...other, challenge: null, setChallenge, session: other.fitted?.session ?? null, check: null, todayEquipment: null, comeback: null };
 }
